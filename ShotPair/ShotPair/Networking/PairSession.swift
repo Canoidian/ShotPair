@@ -61,6 +61,7 @@ final class PairSession: NSObject, ObservableObject {
         advertiser?.stopAdvertisingPeer()
         browser?.stopBrowsingForPeers()
         session.disconnect()
+        onMessage = nil
         advertiser = nil
         browser = nil
         discoveredPeers = []

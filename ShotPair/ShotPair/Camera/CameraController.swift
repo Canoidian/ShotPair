@@ -23,6 +23,7 @@ final class CameraController: NSObject, ObservableObject {
     @Published var isReady = false
     @Published var lastError: String?
 
+    // Keyed by AVCapturePhotoSettings.uniqueID; unique per settings *instance*, so a future "reuse settings" refactor would silently collide.
     private var pending: [Int64: CheckedContinuation<Data, Error>] = [:]
 
     func configure() async {
@@ -86,14 +87,16 @@ final class CameraController: NSObject, ObservableObject {
             throw CameraError.notImplemented
         case .jpeg:
             return try await withCheckedThrowingContinuation { cont in
+                guard session.isRunning else {
+                    cont.resume(throwing: CameraError.captureFailed("session not running"))
+                    return
+                }
                 let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
                 settings.flashMode = .off
                 pending[settings.uniqueID] = cont
-                let id = settings.uniqueID
                 sessionQueue.async { [output] in
                     output.capturePhoto(with: settings, delegate: self)
                 }
-                _ = id
             }
         }
     }

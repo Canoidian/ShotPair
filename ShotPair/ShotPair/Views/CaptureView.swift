@@ -81,6 +81,11 @@ final class CaptureViewModel: ObservableObject {
 
     private func tryCompose(id: UUID) {
         guard let local = localPhotos[id], let remote = remotePhotos[id] else { return }
+        guard id == activeTriggerID else {
+            localPhotos.removeValue(forKey: id)
+            remotePhotos.removeValue(forKey: id)
+            return
+        }
         guard let localImg = UIImage(data: local), let remoteImg = UIImage(data: remote) else {
             statusText = "decode failed"
             capturing = false
@@ -95,7 +100,12 @@ final class CaptureViewModel: ObservableObject {
         remotePhotos.removeValue(forKey: id)
     }
 
-    func clearComposite() { composite = nil }
+    func clearComposite() {
+        composite = nil
+        activeTriggerID = nil
+        localPhotos.removeAll()
+        remotePhotos.removeAll()
+    }
 }
 
 struct CaptureView: View {
@@ -162,6 +172,7 @@ struct CaptureView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("End") {
+                    vm.clearComposite()
                     vm.pair.stop()
                     dismiss()
                 }

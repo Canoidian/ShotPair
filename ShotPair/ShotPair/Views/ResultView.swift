@@ -44,6 +44,12 @@ struct ResultView: View {
             .padding()
         }
         .navigationTitle("Result")
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Done") { onNewShot() }
+            }
+        }
         .sheet(isPresented: $showShare) {
             ShareSheet(items: [image])
         }
