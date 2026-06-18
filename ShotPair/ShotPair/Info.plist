@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_shot-parry._tcp</string>
+		<string>_shot-parry._udp</string>
+	</array>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save your paired shots to Photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Browse and manage the paired shots you've saved.</string>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>AppIcon-MidnightGreen</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array><string>AppIcon-MidnightGreen</string></array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIcon-Paper</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array><string>AppIcon-Paper</string></array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIcon-Sunset</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array><string>AppIcon-Sunset</string></array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIcon-Mono</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array><string>AppIcon-Mono</string></array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIcon-Film</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array><string>AppIcon-Film</string></array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIcon-Neon</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array><string>AppIcon-Neon</string></array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIcon-Sky</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array><string>AppIcon-Sky</string></array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+		</dict>
+	</dict>
+</dict>
+</plist>
