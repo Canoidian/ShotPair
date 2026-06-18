@@ -25,7 +25,6 @@ struct HomeView: View {
                 .buttonStyle(.borderedProminent)
 
                 Button {
-                    pair.join()
                     route = .join
                 } label: {
                     Label("Join a Pair", systemImage: "person.2.fill")
@@ -36,7 +35,7 @@ struct HomeView: View {
             }
             .padding(32)
             .navigationDestination(item: $route) { _ in
-                PairingView(pair: pair) { route = nil }
+                PairingView(pair: pair)
             }
         }
     }

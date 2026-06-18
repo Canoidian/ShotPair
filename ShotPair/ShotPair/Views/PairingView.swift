@@ -1,54 +1,63 @@
 import SwiftUI
-import MultipeerConnectivity
 
 struct PairingView: View {
     @ObservedObject var pair: PairSession
-    var onCancel: () -> Void
-
+    @State private var codeInput: String = ""
     @State private var goCapture = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            Text(headerText).font(.title2).bold()
+        VStack(spacing: 24) {
+            Spacer()
 
             switch pair.role {
             case .host:
-                ProgressView("Waiting for guest…")
-                Text("Your device: \(pair.myPeerID.displayName)")
+                Text("Share this code")
+                    .font(.title2).bold()
+                Text(pair.roomCode)
+                    .font(.system(size: 56, weight: .bold, design: .monospaced))
+                    .tracking(8)
+                Text("Have your partner enter this code on their phone.")
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                ProgressView("Waiting for guest…")
+                    .padding(.top, 8)
+
             case .guest:
-                if pair.discoveredPeers.isEmpty {
-                    ProgressView("Searching…")
-                } else {
-                    List(pair.discoveredPeers, id: \.self) { peer in
-                        Button {
-                            pair.invite(peer)
-                        } label: {
-                            HStack {
-                                Image(systemName: "iphone")
-                                Text(peer.displayName)
-                                Spacer()
-                                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-                            }
-                        }
-                    }
-                }
+                Text("Searching…")
+                    .font(.title2).bold()
+                ProgressView("Looking for host with code \(pair.roomCode)…")
+                    .multilineTextAlignment(.center)
+
             case .none:
-                EmptyView()
+                Text("Join a Pair")
+                    .font(.title2).bold()
+                Text("Enter the 6-digit code shown on the host's phone.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                TextField("000000", text: $codeInput)
+                    .keyboardType(.numberPad)
+                    .font(.system(size: 48, weight: .bold, design: .monospaced))
+                    .tracking(8)
+                    .multilineTextAlignment(.center)
+                    .onChange(of: codeInput) { _, new in
+                        codeInput = String(new.filter(\.isNumber).prefix(6))
+                    }
+
+                Button("Join") {
+                    pair.join(code: codeInput)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(codeInput.count < 6)
             }
 
             stateBanner
+
+            Spacer()
         }
-        .padding()
-        .navigationTitle("Pair")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") {
-                    pair.stop()
-                    onCancel()
-                }
-            }
-        }
+        .padding(32)
+        .navigationTitle(pair.role == .host ? "Hosting" : "Join")
         .onChange(of: pair.state) { _, new in
             switch new {
             case .connected: goCapture = true
@@ -56,16 +65,12 @@ struct PairingView: View {
             default: break
             }
         }
+        .onDisappear {
+            if case .connected = pair.state { return }
+            pair.stop()
+        }
         .navigationDestination(isPresented: $goCapture) {
             CaptureView(pair: pair)
-        }
-    }
-
-    private var headerText: String {
-        switch pair.role {
-        case .host: return "Hosting"
-        case .guest: return "Nearby phones"
-        case .none: return ""
         }
     }
 

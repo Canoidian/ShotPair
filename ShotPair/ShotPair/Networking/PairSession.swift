@@ -16,9 +16,11 @@ final class PairSession: NSObject, ObservableObject {
     static let serviceType = "shot-parry"
 
     @Published var state: ConnectionState = .idle
-    @Published var discoveredPeers: [MCPeerID] = []
     @Published var role: PairRole = .none
     @Published var connectedPeer: MCPeerID?
+    @Published var roomCode: String = ""
+
+    var peerDisplayName: String { connectedPeer?.displayName ?? "" }
 
     var onMessage: ((PairMessage) -> Void)?
 
@@ -36,25 +38,23 @@ final class PairSession: NSObject, ObservableObject {
     }
 
     func host() {
+        resetSession()
+        roomCode = String(format: "%06d", Int.random(in: 0...999999))
         role = .host
         state = .advertising
-        advertiser = MCNearbyServiceAdvertiser(peer: myPeerID, discoveryInfo: nil, serviceType: Self.serviceType)
+        advertiser = MCNearbyServiceAdvertiser(peer: myPeerID, discoveryInfo: ["code": roomCode], serviceType: Self.serviceType)
         advertiser?.delegate = self
         advertiser?.startAdvertisingPeer()
     }
 
-    func join() {
+    func join(code: String) {
+        resetSession()
+        roomCode = code
         role = .guest
         state = .browsing
         browser = MCNearbyServiceBrowser(peer: myPeerID, serviceType: Self.serviceType)
         browser?.delegate = self
         browser?.startBrowsingForPeers()
-    }
-
-    func invite(_ peer: MCPeerID) {
-        guard let browser else { return }
-        state = .connecting
-        browser.invitePeer(peer, to: session, withContext: nil, timeout: 15)
     }
 
     func stop() {
@@ -64,8 +64,8 @@ final class PairSession: NSObject, ObservableObject {
         onMessage = nil
         advertiser = nil
         browser = nil
-        discoveredPeers = []
         connectedPeer = nil
+        roomCode = ""
         state = .idle
         role = .none
     }
@@ -74,10 +74,21 @@ final class PairSession: NSObject, ObservableObject {
         guard !session.connectedPeers.isEmpty else { return }
         do {
             let data = try JSONEncoder().encode(message)
-            try session.send(data, toPeers: session.connectedPeers, with: .reliable)
+            // Preview frames are best-effort — drop them rather than clog the reliable channel.
+            let mode: MCSessionSendDataMode = message.isPreview ? .unreliable : .reliable
+            try session.send(data, toPeers: session.connectedPeers, with: mode)
         } catch {
-            state = .failed("send: \(error.localizedDescription)")
+            if !message.isPreview {
+                state = .failed("send: \(error.localizedDescription)")
+            }
         }
+    }
+
+    // MCSession must be replaced fresh each attempt — a disconnected session cannot reconnect.
+    private func resetSession() {
+        session.disconnect()
+        session = MCSession(peer: myPeerID, securityIdentity: nil, encryptionPreference: .required)
+        session.delegate = self
     }
 }
 
@@ -91,7 +102,7 @@ extension PairSession: MCSessionDelegate {
                 self.advertiser?.stopAdvertisingPeer()
                 self.browser?.stopBrowsingForPeers()
             case .connecting:
-                self.state = .connecting
+                break
             case .notConnected:
                 if self.state == .connected {
                     self.state = .failed("peer disconnected")
@@ -117,23 +128,27 @@ extension PairSession: MCSessionDelegate {
 extension PairSession: MCNearbyServiceAdvertiserDelegate {
     nonisolated func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID, withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
         Task { @MainActor in
+            // Only accept the first invitation — ignore any that arrive after we're already connecting.
+            guard self.state == .advertising else {
+                invitationHandler(false, nil)
+                return
+            }
+            self.state = .connecting
             invitationHandler(true, self.session)
         }
     }
 }
 
 extension PairSession: MCNearbyServiceBrowserDelegate {
-    nonisolated func browser(_ browser: MCNearbyServiceBrowser, foundPeer peerID: MCPeerID, withDiscoveryInfo info: [String : String]?) {
+    nonisolated func browser(_ browser: MCNearbyServiceBrowser, foundPeer peerID: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         Task { @MainActor in
-            if !self.discoveredPeers.contains(peerID) {
-                self.discoveredPeers.append(peerID)
-            }
+            guard info?["code"] == self.roomCode, self.state == .browsing else { return }
+            // Stop browsing immediately so foundPeer can't fire again for the same host.
+            self.state = .connecting
+            self.browser?.stopBrowsingForPeers()
+            browser.invitePeer(peerID, to: self.session, withContext: nil, timeout: 15)
         }
     }
 
-    nonisolated func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {
-        Task { @MainActor in
-            self.discoveredPeers.removeAll { $0 == peerID }
-        }
-    }
+    nonisolated func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {}
 }
